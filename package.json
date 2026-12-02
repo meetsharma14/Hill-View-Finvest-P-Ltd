@@ -1,0 +1,9 @@
+{
+  "name": "hill-view-finvest-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hill View Finvest Private Limited website with direct loan query email delivery",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "dotenv": "^16.4.7", "nodemailer": "^6.10.1" }
+}
