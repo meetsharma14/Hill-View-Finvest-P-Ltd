@@ -1,8 +1,6 @@
-require('dotenv').config();
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const nodemailer = require('nodemailer');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAIL_TO = 'hillview.baran@gmail.com';
@@ -48,7 +46,7 @@ async function handleQuery(req, res) {
   if (!allowRequest(req.socket.remoteAddress || 'unknown')) return reply(res, 429, { error: 'Too many queries. Please try again later or call us.' });
   try {
     const data = await readJson(req);
-    if (clean(data.website, 200)) return reply(res, 200, { ok: true });
+    if (clean(data.website || data._honey, 200)) return reply(res, 200, { ok: true });
     const name = clean(data.name, 100);
     const phone = clean(data.phone, 24);
     const email = clean(data.email, 254);
@@ -57,35 +55,18 @@ async function handleQuery(req, res) {
     if (name.length < 2 || !/^[0-9 +()\-]{8,16}$/.test(phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !LOAN_TYPES.has(loanType)) {
       return reply(res, 400, { error: 'Please check your details and try again.' });
     }
-    const required = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'];
-    if (required.some(key => !process.env[key])) return reply(res, 503, { error: 'Online enquiries are not available yet. Please call us on 94142 57081 or 94142 57082.' });
-    const port = Number(process.env.SMTP_PORT);
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port,
-      secure: port === 465,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000
+    const formResponse = await fetch('https://formsubmit.co/ajax/' + MAIL_TO, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ name, phone, email, loanType, message, _subject: 'Website loan query: ' + loanType, _honey: '' })
     });
-    const lines = [
-      'New vehicle loan query from the Hill View Finvest website',
-      '', `Name: ${name}`, `Mobile: ${phone}`, `Email: ${email}`, `Enquiry: ${loanType}`,
-      '', 'Message:', message || '(No additional message)'
-    ];
-    await transporter.sendMail({
-      from: process.env.MAIL_FROM,
-      to: MAIL_TO,
-      replyTo: email,
-      subject: `Website loan query: ${loanType}`,
-      text: lines.join('\n')
-    });
+    const result = await formResponse.json();
+    if (!formResponse.ok || result.success === false) throw new Error('FormSubmit delivery failed');
     return reply(res, 200, { ok: true });
   } catch (error) {
     if (error.message === 'Request too large') return reply(res, 413, { error: 'Your message is too long. Please shorten it and try again.' });
     if (error.message === 'Invalid request') return reply(res, 400, { error: 'Please submit the completed form again.' });
-    console.error('Loan query email delivery failed:', error.code || error.name || 'email error');
+    console.error('Loan query delivery failed:', error.code || error.name || 'email error');
     return reply(res, 502, { error: 'We could not send your enquiry right now. Please try again or call us.' });
   }
 }
@@ -99,9 +80,9 @@ const server = http.createServer(async (req, res) => {
   const filePath = path.join(ROOT, file);
   fs.readFile(filePath, (error, data) => {
     if (error) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': path.extname(file) === '.js' ? 'no-cache' : 'no-cache' });
     res.end(req.method === 'HEAD' ? undefined : data);
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => console.log(`Hill View website listening on port ${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log('Hill View website listening on port ' + PORT));
