@@ -5,6 +5,7 @@ const path = require('node:path');
 const nodemailer = require('nodemailer');
 
 const PORT = Number(process.env.PORT || 3000);
+const MAIL_TO = 'hillview.baran@gmail.com';
 const ROOT = __dirname;
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png' };
 const allowedFiles = new Map([['/', 'index.html'], ['/index.html', 'index.html'], ['/about.html', 'about.html'], ['/query.html', 'query.html'], ['/styles.css', 'styles.css'], ['/script.js', 'script.js'], ['/logo.png', 'logo.png']]);
@@ -75,7 +76,7 @@ async function handleQuery(req, res) {
     ];
     await transporter.sendMail({
       from: process.env.MAIL_FROM,
-      to: process.env.MAIL_TO || 'hillview.baran@gmail.com',
+      to: MAIL_TO,
       replyTo: email,
       subject: `Website loan query: ${loanType}`,
       text: lines.join('\n')
